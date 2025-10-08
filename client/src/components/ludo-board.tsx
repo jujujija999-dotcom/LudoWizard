@@ -77,20 +77,81 @@ export function LudoBoard({ room, onTokenClick, currentPlayerId }: LudoBoardProp
     );
   };
 
+  // Define path positions on the board (0-51 clockwise)
+  const getPathPosition = (position: number) => {
+    const paths = [
+      // Bottom path going left (RED start)
+      { row: 8, col: 6 }, { row: 8, col: 5 }, { row: 8, col: 4 }, { row: 8, col: 3 }, { row: 8, col: 2 }, { row: 8, col: 1 },
+      // Left path going up
+      { row: 7, col: 1 }, { row: 6, col: 1 }, { row: 6, col: 2 }, { row: 6, col: 3 }, { row: 6, col: 4 }, { row: 6, col: 5 }, { row: 6, col: 6 },
+      // Left path turn (BLUE start)
+      { row: 5, col: 6 }, { row: 4, col: 6 }, { row: 3, col: 6 }, { row: 2, col: 6 }, { row: 1, col: 6 }, { row: 0, col: 6 },
+      // Top path going right
+      { row: 0, col: 7 }, { row: 0, col: 8 }, { row: 1, col: 8 }, { row: 2, col: 8 }, { row: 3, col: 8 }, { row: 4, col: 8 }, { row: 5, col: 8 },
+      // Top path turn (GREEN start)
+      { row: 6, col: 8 }, { row: 6, col: 9 }, { row: 6, col: 10 }, { row: 6, col: 11 }, { row: 6, col: 12 }, { row: 6, col: 13 },
+      // Right path going down
+      { row: 7, col: 13 }, { row: 8, col: 13 }, { row: 8, col: 12 }, { row: 8, col: 11 }, { row: 8, col: 10 }, { row: 8, col: 9 }, { row: 8, col: 8 },
+      // Right path turn (YELLOW start)
+      { row: 9, col: 8 }, { row: 10, col: 8 }, { row: 11, col: 8 }, { row: 12, col: 8 }, { row: 13, col: 8 }, { row: 14, col: 8 },
+      // Bottom path going left
+      { row: 14, col: 7 }, { row: 14, col: 6 }, { row: 13, col: 6 }, { row: 12, col: 6 }, { row: 11, col: 6 }, { row: 10, col: 6 }, { row: 9, col: 6 },
+    ];
+    return paths[position % 52];
+  };
+
   const renderPath = () => {
-    // Simplified path rendering - just show the track
+    const cellSize = "6.66%"; // 100% / 15 cells
+    
     return (
-      <div className="absolute inset-0 pointer-events-none">
-        {/* Vertical paths */}
-        <div className="absolute left-0 top-1/3 w-1/3 h-1/3 border border-border" />
-        <div className="absolute right-0 top-1/3 w-1/3 h-1/3 border border-border" />
-        {/* Horizontal paths */}
-        <div className="absolute top-0 left-1/3 w-1/3 h-1/3 border border-border" />
-        <div className="absolute bottom-0 left-1/3 w-1/3 h-1/3 border border-border" />
-        {/* Center cross */}
-        <div className="absolute left-1/3 top-1/3 w-1/3 h-1/3 bg-muted flex items-center justify-center">
-          <div className="w-20 h-20 bg-primary rounded-full flex items-center justify-center">
-            <span className="text-2xl font-bold text-primary-foreground">★</span>
+      <div className="absolute inset-0">
+        {/* Render all path cells */}
+        {Array.from({ length: 52 }).map((_, position) => {
+          const pos = getPathPosition(position);
+          const isSafe = safePositions.includes(position);
+          const tokensHere = room?.players.flatMap(p => 
+            p.tokens
+              .filter(t => !t.isInHome && !t.isInFinish && t.position === position)
+              .map(t => ({ player: p, token: t }))
+          ) || [];
+
+          return (
+            <div
+              key={position}
+              className="absolute border border-border bg-card"
+              style={{
+                top: `${pos.row * 6.66}%`,
+                left: `${pos.col * 6.66}%`,
+                width: cellSize,
+                height: cellSize,
+              }}
+            >
+              {isSafe && (
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <span className="text-yellow-500 text-xs">★</span>
+                </div>
+              )}
+              {tokensHere.map(({ player, token }, idx) => (
+                <div key={idx} className="absolute inset-0 flex items-center justify-center pointer-events-auto">
+                  {renderToken(player, token, token.tokenIndex)}
+                </div>
+              ))}
+            </div>
+          );
+        })}
+        
+        {/* Center area */}
+        <div 
+          className="absolute bg-muted flex items-center justify-center"
+          style={{
+            top: '40%',
+            left: '40%',
+            width: '20%',
+            height: '20%',
+          }}
+        >
+          <div className="w-16 h-16 bg-primary rounded-full flex items-center justify-center">
+            <span className="text-xl font-bold text-primary-foreground">★</span>
           </div>
         </div>
       </div>
@@ -116,19 +177,6 @@ export function LudoBoard({ room, onTokenClick, currentPlayerId }: LudoBoardProp
         <div>{renderHomeArea("BLUE")}</div>
         <div className="bg-card" />
         <div>{renderHomeArea("YELLOW")}</div>
-      </div>
-
-      {/* Tokens on board */}
-      <div className="absolute inset-0 pointer-events-none">
-        {room?.players.map(player => 
-          player.tokens
-            .filter(token => !token.isInHome && !token.isInFinish)
-            .map((token, idx) => (
-              <div key={`${player.id}-board-${idx}`} className="pointer-events-auto">
-                {renderToken(player, token, idx)}
-              </div>
-            ))
-        )}
       </div>
     </div>
   );
